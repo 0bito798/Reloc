@@ -23,6 +23,8 @@
 
 **No physical accessory, no PC/Mac, no device pairing file, no loopback proxy/VPN, and no Wi-Fi required** — location injection works completely standalone even over cellular data.
 
+> **Project Status**: Core feature development for Reloc is essentially complete. No major new features are planned going forward; updates will be limited to essential bug fixes and system compatibility maintenance as needed.
+
 ---
 
 ## Key Features
@@ -37,6 +39,21 @@
 | **Long-Running Background Keep-Alive** | Pure native background location mode (no silent audio conflicts or extra power drain), event-driven low-wakeup loop, monotonic clocks immune to wall-clock adjustments, and automatic recovery from transient disconnects or unexpected unsubscriptions |
 | **Shortcuts & Automation** | 4 native iOS **Apple Shortcuts (App Intents)**: **Start Virtual Location**, **Start Saved Route**, **Start Location at Coordinates** (WGS-84 / GCJ-02), and **Stop Virtual Location** (all with optional PiP refresh guide toggle); also supports `reloc://start`, `reloc://route`, `reloc://favorite`, and `reloc://stop` URL schemes |
 | **Data & Diagnostics** | Saved places with **group tags, keyword search, and full editing (coordinates / altitude / notes)**; **JSON full-library backup/migration with deduplicated merge import**; 6 built-in UI languages (EN / zh-Hans / zh-Hant / JA / KO / AR with full RTL layout); live `CoreLocation` telemetry dashboard and protocol logs |
+
+---
+
+## Comparison with Other Location Solutions
+
+Common standalone, non-jailbreak iOS location tools fall into three main technical approaches: **On-Device Virtual Accessory (Reloc)**, **MitM Network-Location Rewriting (MitM-based Wloc)**, and **Developer Location Simulation (RoamControl, etc.)**. They differ fundamentally in injection layer, prerequisites, system source flags, and policy compatibility:
+
+| Dimension | Reloc (Virtual Accessory) | MitM-Based Wloc (Network Rewriting) | RoamControl (Developer Simulation) |
+| :--- | :--- | :--- | :--- |
+| **Underlying Mechanism** | Creates a local virtual accessory and iAP2 endpoint via `CoreAccessories`, completes MFi-v3 authentication, and streams NMEA-0183 (`$GPGGA` / `$GPRMC`) | Decrypts `gs-loc` (`/clls/wloc`) over HTTPS via a proxy module or local Packet Tunnel (MitM) and rewrites returned Wi-Fi / cell-tower coordinates | Uses a `LocalDevVPN` loopback tunnel and device pairing to invoke iOS's developer location-simulation service (same path as Xcode `Simulate Location`) |
+| **Prerequisites** | Signed app install only; **no PC/Mac, pairing file, VPN/loopback proxy, or CA certificate required**; works standalone over cellular | Requires a third-party proxy app (Surge / Shadowrocket / Loon / Quantumult X, etc.) or built-in Packet Tunnel, plus **installing and fully trusting a custom root CA certificate** | Requires installing and connecting **`LocalDevVPN`** and completing device pairing (some OS versions require a computer for initial pairing) |
+| **VPN Slot Usage** | **None** (no proxy needed within 15 km; optional long-distance anti-snapback rules reuse your existing proxy) | **Occupied** (relies on a proxy app or Packet Tunnel to intercept traffic) | **Occupied** (requires keeping the `LocalDevVPN` tunnel active, making it hard to coexist directly with other proxies) |
+| **`CoreLocation` Source Flags** | `isProducedByAccessory = true`<br>`isSimulatedBySoftware = false` (standard external GPS accessory) | `isProducedByAccessory = false`<br>`isSimulatedBySoftware = false` (regular network location) | `isProducedByAccessory = false`<br>`isSimulatedBySoftware = true` (explicitly flagged as software-simulated) |
+| **Trust Asset Version `1014` Impact** | **Unaffected** (no HTTPS MitM decryption; optional anti-snapback rules only `REJECT` requests) | **Broken on Trust Asset Version `1014`; works on earlier versions** | **Unaffected** (does not rely on `gs-loc` MitM decryption) |
+| **Main Limitations** | Requires sideloading/signing; distances >15 km are subject to `CLNmeaScreener` (requires anti-snapback rules or disabling Wi-Fi / Airplane Mode); background execution subject to Jetsam | **MitM fails on Trust Asset Version `1014`**; persistent `locationd` caches on newer iOS builds often require Airplane Mode or a reboot to clear | Requires maintaining device pairing state and the `LocalDevVPN` tunnel; carries the system-level `isSimulatedBySoftware = true` flag |
 
 ---
 
